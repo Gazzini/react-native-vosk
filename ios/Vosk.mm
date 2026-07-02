@@ -299,7 +299,7 @@ RCT_EXPORT_MODULE()
             double db = 20.0 * log10(rms > 1e-9 ? rms : 1e-9); // silence floor ≈ -180dB
             double level = (db + 60.0) / 60.0; // clamp -60..0 dBFS onto 0..1
             if (level < 0.0) level = 0.0; else if (level > 1.0) level = 1.0;
-            dispatch_async(dispatch_get_main_queue(), ^{ [self emitOnAudioLevel:level]; });
+            dispatch_async(dispatch_get_main_queue(), ^{ [self emitOnAudioLevel:@(level)]; });
           }
         }
         const char *cstr = NULL; BOOL isFinal = NO; if (accepted) { cstr = vosk_recognizer_result(recognizer); isFinal = YES; } else { cstr = vosk_recognizer_partial_result(recognizer); }
