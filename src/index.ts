@@ -118,3 +118,15 @@ export function onFinalResult(cb: (e: string) => void) {
 export function onResult(cb: (e: string) => void) {
   return Vosk.onResult(cb);
 }
+
+/** Event listener for input audio level (0..1, ~10 events/s while the mic is capturing).
+ *
+ * Emitted from the native audio tap independently of speech recognition, so it fires during
+ * silence too — the honest "the mic is alive" signal. iOS only for now (no-op on Android).
+ *
+ * @param cb - Callback to be called with the normalized level
+ * @returns A subscription to the event
+ */
+export function onAudioLevel(cb: (level: number) => void) {
+  return Vosk.onAudioLevel(cb);
+}

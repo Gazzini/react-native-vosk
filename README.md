@@ -274,3 +274,16 @@ See the [contributing guide](CONTRIBUTING.md) to learn how to contribute to the 
 ## License
 
 MIT
+
+## Fork: `onAudioLevel` events (branch `audio-level-events`)
+
+This fork adds a native input-level event so JS can distinguish "listening to silence"
+from "no audio flowing at all" (vosk only emits on speech):
+
+```js
+import { onAudioLevel } from 'react-native-vosk';
+const sub = onAudioLevel((level) => { /* 0..1, ~10 events/s while capturing */ });
+```
+
+iOS only for now (RMS computed in the existing `AVAudioEngine` tap, dBFS-normalized,
+throttled to ~10/s). Android does not emit the event yet — treat absence gracefully.

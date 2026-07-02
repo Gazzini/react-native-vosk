@@ -24,6 +24,7 @@ static void *kVoskProcessingQueueKey = &kVoskProcessingQueueKey;
   BOOL _tapInstalled; // track tap installation
   BOOL _pendingTap; // indicates we are retrying tap installation
   int _tapRetryCount; // retry counter
+  double _lastLevelEmitTs; // throttle for onAudioLevel (~10/s)
 }
 RCT_EXPORT_MODULE()
 
@@ -279,6 +280,28 @@ RCT_EXPORT_MODULE()
           int dataLen = (int)(frames * sizeof(int16_t));
           accepted = vosk_recognizer_accept_waveform(recognizer, (const char *)pcm16.data(), (int32_t)dataLen);
         } else { return; }
+        // Input level (MT-43 fork): RMS of this buffer, dBFS-normalized to 0..1, throttled to
+        // ~10/s. Emitted regardless of recognition so JS can tell a live-but-silent mic from a
+        // dead session. _processingQueue is serial, so the throttle ivar needs no locking.
+        {
+          double sumSq = 0.0;
+          if (buffer.int16ChannelData && buffer.int16ChannelData[0]) {
+            const int16_t *ch0 = buffer.int16ChannelData[0];
+            for (AVAudioFrameCount i = 0; i < frames; ++i) { double v = ch0[i] / 32768.0; sumSq += v * v; }
+          } else if (buffer.floatChannelData && buffer.floatChannelData[0]) {
+            const float *ch0 = buffer.floatChannelData[0];
+            for (AVAudioFrameCount i = 0; i < frames; ++i) { double v = ch0[i]; sumSq += v * v; }
+          }
+          double now = CFAbsoluteTimeGetCurrent();
+          if (now - self->_lastLevelEmitTs >= 0.1) {
+            self->_lastLevelEmitTs = now;
+            double rms = sqrt(sumSq / (double)frames);
+            double db = 20.0 * log10(rms > 1e-9 ? rms : 1e-9); // silence floor ≈ -180dB
+            double level = (db + 60.0) / 60.0; // clamp -60..0 dBFS onto 0..1
+            if (level < 0.0) level = 0.0; else if (level > 1.0) level = 1.0;
+            dispatch_async(dispatch_get_main_queue(), ^{ [self emitOnAudioLevel:level]; });
+          }
+        }
         const char *cstr = NULL; BOOL isFinal = NO; if (accepted) { cstr = vosk_recognizer_result(recognizer); isFinal = YES; } else { cstr = vosk_recognizer_partial_result(recognizer); }
         NSString *json = cstr ? [NSString stringWithUTF8String:cstr] : nil;
         dispatch_async(dispatch_get_main_queue(), ^{ if (!json) return; NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding]; NSDictionary *parsed = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil; if (![parsed isKindOfClass:[NSDictionary class]]) { if (isFinal) { [self emitOnResult:json]; } else { [self emitOnPartialResult:json]; } return; } NSString *text = parsed[@"text"]; NSString *partial = parsed[@"partial"]; if (isFinal) { if (text.length > 0) { [self emitOnResult:text]; } self->_lastPartial = nil; } else { if (partial.length > 0 && (!self->_lastPartial || ![self->_lastPartial isEqualToString:partial])) { [self emitOnPartialResult:partial]; } self->_lastPartial = partial ?: self->_lastPartial; } });

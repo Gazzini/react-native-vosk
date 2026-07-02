@@ -28,6 +28,9 @@ export interface Spec extends TurboModule {
   readonly onFinalResult: CodegenTypes.EventEmitter<string>;
   readonly onError: CodegenTypes.EventEmitter<string>;
   readonly onTimeout: CodegenTypes.EventEmitter<void>;
+  /** Smoothed input level 0..1 (~10/s while the mic is capturing) — lets JS distinguish
+   *  "listening to silence" from "no audio flowing at all". iOS only for now. */
+  readonly onAudioLevel: CodegenTypes.EventEmitter<number>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('Vosk');
