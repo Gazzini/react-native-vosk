@@ -130,12 +130,15 @@ RCT_EXPORT_MODULE()
   NSError *catErr = nil;
   @try {
     if (@available(iOS 10.0, *)) {
-      [audioSession setCategory:AVAudioSessionCategoryRecord
+      // PlayAndRecord (not Record): Record forbids ALL playback, silently stalling any
+      // app audio (word clips, effects, narration) while the mic is open. DefaultToSpeaker
+      // keeps output on the speaker instead of the phone earpiece.
+      [audioSession setCategory:AVAudioSessionCategoryPlayAndRecord
                            mode:AVAudioSessionModeMeasurement
-                        options:0
+                        options:AVAudioSessionCategoryOptionDefaultToSpeaker
                           error:&catErr];
     } else {
-      [audioSession setCategory:AVAudioSessionCategoryRecord error:&catErr];
+      [audioSession setCategory:AVAudioSessionCategoryPlayAndRecord error:&catErr];
     }
     if (catErr) {
       NSString *msg = [NSString stringWithFormat:@"Audio session category error: %@", catErr.localizedDescription];
