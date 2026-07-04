@@ -206,6 +206,12 @@ class VoskModule(reactContext: ReactApplicationContext) :
     cleanRecognizer()
   }
 
+  override fun reset() {
+    // SpeechService.reset() flags its recognizer thread to call recognizer.reset() between
+    // acceptWaveForm calls — decoding state drops, the mic and grammar stay untouched.
+    speechService?.reset()
+  }
+
   override fun unload() {
     cleanRecognizer()
     cleanModel()

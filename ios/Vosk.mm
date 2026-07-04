@@ -323,6 +323,22 @@ RCT_EXPORT_MODULE()
   [self stopInternalWithoutEvents:NO];
 }
 
+// Drop the recognizer's decoding state without touching the audio engine, tap or grammar.
+// Serialized on _processingQueue so it can never race vosk_recognizer_accept_waveform; the
+// in-flight utterance is discarded (no final result). Idempotent, no-op when not running.
+- (void)reset {
+  if (!_isRunning)
+    return;
+  dispatch_async(_processingQueue, ^{
+    if (!self->_isRunning || !self->_recognizer)
+      return;
+    vosk_recognizer_reset(self->_recognizer);
+    dispatch_async(dispatch_get_main_queue(), ^{
+      self->_lastPartial = nil; // fresh transcript — don't dedup the next partial against it
+    });
+  });
+}
+
 - (void)unload {
   if (_isRunning) {
     [self stopInternalWithoutEvents:NO];

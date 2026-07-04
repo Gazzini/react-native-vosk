@@ -19,6 +19,10 @@ export interface Spec extends TurboModule {
 
   start: (options?: VoskOptions) => Promise<void>;
   stop: () => void;
+  /** Drops the recognizer's decoding state (hypotheses/context) WITHOUT touching the audio
+   *  session or grammar — recognition continues immediately from a clean slate. Cheap
+   *  (vosk_recognizer_reset), unlike a stop()/start() cycle. */
+  reset: () => void;
 
   addListener: (eventType: string) => void;
   removeListeners: (count: number) => void;

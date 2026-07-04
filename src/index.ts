@@ -74,6 +74,20 @@ export function stop() {
 }
 
 /**
+ * Resets the recognizer's decoding state (accumulated hypotheses/context) while leaving the
+ * audio session, tap and grammar untouched — recognition continues immediately from a clean
+ * slate. This is `vosk_recognizer_reset`, so it is far cheaper than a stop()/start() cycle
+ * (no mic-dead gap). The in-flight utterance is DISCARDED: no final result is emitted for it.
+ *
+ * @example
+ *   reset();
+ * @returns void
+ */
+export function reset() {
+  return Vosk.reset();
+}
+
+/**
  * Event listener for error event
  *
  * @param cb - Callback to be called on error event
