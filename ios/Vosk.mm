@@ -126,19 +126,23 @@ RCT_EXPORT_MODULE()
   }
 
   CFAbsoluteTime tStart = CFAbsoluteTimeGetCurrent();
-  // Configure session category first (allowed even before permission)
+  // Configure session category first (allowed even before permission).
+  // The HOST APP owns the shared audio session: if it already configured PlayAndRecord
+  // (e.g. expo-audio's allowsRecording), leave category/mode/options untouched — flipping
+  // them here reconfigures the session under every other live player. Only when nothing
+  // recording-capable is configured do we fall back to PlayAndRecord ourselves.
+  // PlayAndRecord (not Record): Record forbids ALL playback, silently stalling any
+  // app audio (word clips, effects, narration) while the mic is open. DefaultToSpeaker
+  // keeps output on the speaker instead of the phone earpiece. Mode Default (never
+  // Measurement): Measurement disables iOS output processing and drastically attenuates
+  // built-in-speaker playback, near-muting any app audio played while the mic is live.
   NSError *catErr = nil;
   @try {
-    if (@available(iOS 10.0, *)) {
-      // PlayAndRecord (not Record): Record forbids ALL playback, silently stalling any
-      // app audio (word clips, effects, narration) while the mic is open. DefaultToSpeaker
-      // keeps output on the speaker instead of the phone earpiece.
+    if (![audioSession.category isEqualToString:AVAudioSessionCategoryPlayAndRecord]) {
       [audioSession setCategory:AVAudioSessionCategoryPlayAndRecord
-                           mode:AVAudioSessionModeMeasurement
+                           mode:AVAudioSessionModeDefault
                         options:AVAudioSessionCategoryOptionDefaultToSpeaker
                           error:&catErr];
-    } else {
-      [audioSession setCategory:AVAudioSessionCategoryPlayAndRecord error:&catErr];
     }
     if (catErr) {
       NSString *msg = [NSString stringWithFormat:@"Audio session category error: %@", catErr.localizedDescription];
@@ -401,21 +405,11 @@ RCT_EXPORT_MODULE()
     dispatch_source_cancel(_timeoutSource);
     _timeoutSource = nil;
   }
-
-  AVAudioSession *audioSession = [AVAudioSession sharedInstance];
-  NSError *err = nil;
-  if (@available(iOS 10.0, *)) {
-    [audioSession setCategory:AVAudioSessionCategoryPlayback
-                         mode:AVAudioSessionModeDefault
-                      options:0
-                        error:&err];
-  } else {
-    [audioSession setCategory:AVAudioSessionCategoryPlayback error:&err];
-  }
-  [audioSession
-        setActive:NO
-      withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
-            error:&err];
+  // Deliberately NO audio-session teardown here: the session belongs to the host app.
+  // Flipping the category back to Playback and calling setActive:NO yanked the shared
+  // session out from under the app's other live players (music, clips), which then
+  // re-asserted it and killed the next capture — a churn loop. Stopping the engine, tap
+  // and recognizer above is the module's entire teardown responsibility.
 }
 
 @end
